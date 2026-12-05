@@ -29,7 +29,7 @@ class DirscanDict(TypedDict):
 
     objtype: str
     name: str
-    path: str
+    path: Path
     mode: int
     uid: int
     gid: int
@@ -79,7 +79,7 @@ class DirscanObj:
         the top-level object.
     """
 
-    path: TPath
+    path: Path
     """ Object path, excluding its name. """
 
     excluded: bool
@@ -117,7 +117,7 @@ class DirscanObj:
             name = name.rstrip("/")
 
         self.name = name
-        self.path = path
+        self.path = Path(path)  # Will become "." if empty
         self.excluded = False
 
         # Only save the actual file mode, not the type field. However, this
@@ -463,8 +463,8 @@ class VirtualDirObj(DirObj):
     objname = "virtual directory"
 
     @classmethod
-    def create(cls, children: Iterable[DirscanObj] | None = None) -> Self:
-        obj = cls(name="", path="", stat=os.stat_result((0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
+    def create(cls, path: TPath = "", children: Iterable[DirscanObj] | None = None) -> Self:
+        obj = cls(name=".", path=path, stat=os.stat_result((0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
         if children:
             obj._children = tuple(children)
         return obj
@@ -607,7 +607,7 @@ def create_from_fs(
     # in a full traversal of the directory, which could take considerable time.
     # Reading the directory objects are done with the .children() function
 
-    return objcls(str(name), path=Path(path), stat=stat, **kwargs)
+    return objcls(str(name), path=path, stat=stat, **kwargs)
 
 
 def create_from_fsdir(path: TPath) -> Iterator[DirscanObj]:

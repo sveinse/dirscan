@@ -21,7 +21,7 @@ def test_dirscanobj() -> None:
 
     # Attributes
     assert a.name == "a"
-    assert a.path == "b"
+    assert a.path == Path("b")
     assert a.mode == osstat.S_IMODE(FAKESTAT.st_mode)
     assert a.uid == FAKESTAT.st_uid
     assert a.gid == FAKESTAT.st_gid
@@ -52,7 +52,7 @@ def test_fileobj() -> None:
     # Attributes
     assert a.objtype == "f"
     assert a.name == "a"
-    assert a.path == "b"
+    assert a.path == Path("b")
     assert a.mode == osstat.S_IMODE(FAKESTAT.st_mode)
     assert a.uid == FAKESTAT.st_uid
     assert a.gid == FAKESTAT.st_gid
@@ -73,7 +73,7 @@ def test_fileobj() -> None:
     assert a.to_dict() == {
         "objtype": "f",
         "name": "a",
-        "path": "b",
+        "path": Path("b"),
         "mode": osstat.S_IMODE(FAKESTAT.st_mode),
         "uid": FAKESTAT.st_uid,
         "gid": FAKESTAT.st_gid,
@@ -102,7 +102,7 @@ def test_dirobj() -> None:
     # Attributes
     assert a.objtype == "d"
     assert a.name == "a"
-    assert a.path == "b"
+    assert a.path == Path("b")
     assert a.mode == osstat.S_IMODE(FAKESTAT.st_mode)
     assert a.uid == FAKESTAT.st_uid
     assert a.gid == FAKESTAT.st_gid
@@ -122,7 +122,7 @@ def test_dirobj() -> None:
     assert a.to_dict() == {
         "objtype": "d",
         "name": "a",
-        "path": "b",
+        "path": Path("b"),
         "mode": osstat.S_IMODE(FAKESTAT.st_mode),
         "uid": FAKESTAT.st_uid,
         "gid": FAKESTAT.st_gid,
@@ -188,7 +188,7 @@ def test_create_from_fs(wd: Tempdir) -> None:
     assert type(a) is ds.DirObj
     assert a.objtype == "d"
     assert a.name == "a"
-    assert a.path == Path("")
+    assert a.path == Path(".")
     assert a.mode == osstat.S_IMODE(stat.st_mode)
     assert a.size == 0  # Dir has no size
     assert a.uid == stat.st_uid
@@ -210,7 +210,7 @@ def test_create_from_dict(wd: Tempdir) -> None:
     assert type(b) is ds.DirObj
     assert b.objtype == "d"
     assert b.name == "a"
-    assert b.path == "b"
+    assert b.path == Path("b")
     assert b.mode == osstat.S_IMODE(FAKESTAT.st_mode)
     assert b.uid == FAKESTAT.st_uid
     assert b.gid == FAKESTAT.st_gid

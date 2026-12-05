@@ -29,7 +29,7 @@ SCANFILE_VERSIONS = ("v1",)
 SCANFILE_FORMAT = "{type},{size},{mode:o},{uid},{gid},{mtime_x},{data:qs},{relpath_p:qs}"
 
 # Typing
-TDirtree = dict[str, tuple[DirObj, dict[str, DirscanObj], str]]
+TDirtree = dict[str, tuple[DirObj, dict[str, DirscanObj]]]
 
 
 def is_scanfile(filename: TPath) -> bool:
@@ -92,7 +92,7 @@ def int_positive(value: str, radix: int = 10) -> int:
 
 
 def open_dir_or_scanfile(
-    filename: TPath, subdir: str | None = None, prefix: TPath | None = None
+    filename: TPath, *, subdir: str | None = None, prefix: TPath | None = None
 ) -> DirscanObj:
     """
     Open a directory or scanfile return the root object :py:class:`DirObj`
@@ -117,7 +117,7 @@ def open_dir_or_scanfile(
 
 
 def read_scanfile(
-    filename: TPath, subdir: str | None = None, prefix: TPath | None = None
+    filename: TPath, *, subdir: str | None = None, prefix: TPath | None = None
 ) -> DirObj:
     """
     Read filename scan file and return a :py:class:`DirObj` instance containing
@@ -140,25 +140,23 @@ def read_scanfile(
 
     # Second pass, inserting all the children into the list of parents,
     # building the entire tree structure
-    for dparent, children, _ in dirtree.values():
+    for parent, children in dirtree.values():
         # Insert the children into the parent object
-        dparent.set_children(children.values())
+        parent.set_children(children.values())
 
     if not dirtree:
         raise DirscanException(f"Scanfile '{filename}' contains no data or no top-level directory")
 
     # Populate the tree root
     try:
-        root = subdir or "."  # Set a default value
-        return dirtree["./" + root if root[0] != "." else root][0]
-
+        return dirtree[subdir or "."][0]
     except KeyError:
         raise DirscanException(
             f"No such directory '{subdir}' found in scanfile '{filename}'"
         ) from None
 
 
-def parse_file(filename: TPath, legacy: bool = False, prefix: TPath | None = None) -> TDirtree:
+def parse_file(filename: TPath, *, legacy: bool = False, prefix: TPath | None = None) -> TDirtree:
     """Parse the scanfile and return a dict of the file objects."""
 
     base_fname = str(prefix) if prefix is not None else Path(filename).name
@@ -206,7 +204,7 @@ def parse_line(line: str, base_fname: str, dirtree: TDirtree) -> None:
     data: DirscanDict = {
         "objtype": args[0],
         "name": "",  # Will be updated below
-        "path": "",  # Will be updated below
+        "path": Path(""),  # Will be updated below
         "size": int_positive(args[1]),
         "mode": int_positive(args[2], 8),  # Octal input, is integer in legacy files
         "uid": int_positive(args[3]),
@@ -230,47 +228,43 @@ def parse_line(line: str, base_fname: str, dirtree: TDirtree) -> None:
     if not objpath:
         raise DirscanException("'path' field (#7) cannot be omitted")
 
-    relpath = objpath
-    if relpath[0] != ".":
-        # Don't use Path for this, as the './' is important
-        relpath = "./" + relpath
-
     # Set file object path and name
-    #    . (top-level):            path='',     name='.'
-    #    .git (first level):       path='',     name='.git'
-    #    .git/info (second level): path='.git', name='info'
-    path, name = os.path.split(relpath)
+    #    . (top-level):        path='',    name='.'
+    #    b (first level):      path='',    name='b'
+    #    b/c (second level):   path='b',   name='c'
+    #    b/c/d (third level):  path='b/c', name='d'
+    path, name = os.path.split(objpath)
 
     if not name:
         raise DirscanException(f"empty filename '{objpath}'")
 
-    # Get the parent dict
-    parent = dirtree.get(str(path) or ".")  # The or handles the first level entries
-    if not parent and path:
-        if path != ".":
-            raise DirscanException(f"'{objpath}' is an orphan ({path!r}, {name!r}, {relpath!r})")
-        # Orphaned top-level directory, create a virtual root
-        parent = (VirtualDirObj.create(), {}, ".")
-        dirtree["."] = parent
+    # Get the parent dict (parent: DirObj, children: dict[str, DirscanObj])
+    parent = dirtree.get(path or ".")  # The or handles the first level entries
+    if parent is None:
+        if path:
+            raise DirscanException(f"'{objpath}' is an orphan")
+        if name != ".":  # When name == "." it provides the root itself
+            # Orphaned top-level directory, create a virtual root
+            parent = (VirtualDirObj.create(path=base_fname), {})
+            dirtree["."] = parent
 
     data["name"] = name
-    data["path"] = parent[2] if parent else base_fname
+    data["path"] = parent[0].fullpath if parent else Path(base_fname)
 
     # Create new file object
     fileobj = create_from_dict(data)
 
     if isinstance(fileobj, DirObj):
         # Add this new dir object to the dict of directories
-        if relpath in dirtree:
+        if objpath in dirtree:
             raise DirscanException(f"'{objpath}' already exists in file")
-        # (parent, children, path)
-        dirtree[str(relpath)] = (fileobj, {}, path + "/" + name if path else name)
+        dirtree[objpath] = (fileobj, {})
 
     if parent:
         # Add the object into the parent's children list
         if name in parent[1]:
             raise DirscanException(f"'{objpath}' already exists in file")
-        parent[1][name] = fileobj
+        parent[1][name] = fileobj  # Add the child object
 
 
 # SIMPLE QUOTER USED IN SCAN FILES

@@ -135,6 +135,43 @@ def test_walkdirs_scan3(wd: Tempdir) -> None:
     wd.compare(tree, expected)
 
 
+def test_walkdirs_top_level(wd: Tempdir) -> None:
+    """Test walkdirs with top-level directory"""
+
+    wd.maketree("a", [("b", "d", ""), ("b/c", "f", "")])
+    atree = list(ds.walkdirs(["a"]))
+    fs_obj = [a[0] for _, a in atree]
+
+    ds.main(["a", "-o", "a.scan"])
+    scan = ds.open_dir_or_scanfile("a.scan", prefix="a")  # The prefix ensure the same paths
+    btree = list(ds.walkdirs([scan]))
+    scan_obj = [b[0] for _, b in btree]
+
+    for a, b in zip(fs_obj, scan_obj, strict=True):
+        assert type(a) is type(b)
+        assert a.path == b.path
+        assert a.name == b.name
+
+
+def test_walkdirs_scanfile(wd):
+    """Test walkdirs scan with a scanfile"""
+
+    wd.maketree("a", TEST_TREE)
+    ds.main(["a", "-o", "a.scan"])
+    a = ds.open_dir_or_scanfile("a.scan")
+
+    expected = (
+        (".", DirObj),
+        ("b", DirObj),
+        ("b/y", FileObj),
+        ("c", DirObj),
+        ("x", FileObj),
+    )
+
+    tree = ds.walkdirs([a])
+    wd.compare(tree, expected)
+
+
 def test_walkdirs_scan_reverse(wd: Tempdir) -> None:
     """Test walkdirs scan in reverse order"""
 
@@ -267,38 +304,20 @@ def test_walkdirs_exclude(wd: Tempdir) -> None:
     wd.compare(tree, expected)
 
 
-def _test_walkdirs_dirofdir(wd: Tempdir) -> None:
-    """Test walkdirs with directories containing other directories"""
+def test_walkdirs_exclude_scanfile(wd):
+    """Test that exclusions fail when expected"""
 
-    pytest.skip("Not complete yet")
+    wd.maketree("a", TEST_TREE)
+    ds.main(["a", "-o", "a.scan"])
+    b = ds.open_dir_or_scanfile("a.scan")
 
-    # FIXME: Test the top-level Dirobject name and path, both from fs and
-    # from scanfile
+    expected: list[ExpectedT] = [
+        (".", DirObj, DirObj),
+        ("b", {"obj": DirObj, "excluded": True}, {"obj": DirObj, "excluded": True}),
+        # ("b/y", FileObj, FileObj),
+        ("c", DirObj, DirObj),
+        ("x", FileObj, FileObj),
+    ]
 
-    wd.maketree("a", [("a", "d", None), ("a/b", "f", None)])
-
-    print()
-    for a in ds.walkdirs(("a/a",)):
-        print(a, tuple(str(o.fullpath) for o in a[1]))
-
-    ds.main(["a/a", "-o", "scan.out"])
-    with open("scan.out", "r") as f:
-        d = f.read()
-    print(d)
-
-    wd.wrdata(
-        "a.scan",
-        (
-            """#!ds:v1
-d,0,777,0,0,0,,.
-f,0,666,0,0,0,,b
-"""
-        ),
-    )
-
-    top = ds.read_scanfile("a.scan")
-    for a in ds.walkdirs((top,)):
-        print(a, tuple(str(o.fullpath) for o in a[1]))
-
-    # FIXME: This
-    assert False
+    tree = ds.walkdirs(["a", b], excludes=["b"])
+    wd.compare(tree, expected)

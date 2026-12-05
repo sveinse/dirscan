@@ -367,7 +367,7 @@ def main(argv: Iterable[str] | None = None) -> int:
 
             # -- Combine multiple scans into a single list of directories
             if scan_mode and len(dirs) > 1:
-                dirs = [VirtualDirObj.create(dirs)]
+                dirs = [VirtualDirObj.create(children=dirs)]
 
             # -- Scan the database
             if ctx.duplicates or opts.shadiff:
