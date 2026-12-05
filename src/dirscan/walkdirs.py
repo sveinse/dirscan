@@ -11,6 +11,8 @@ from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
+from wcmatch import glob
+
 from dirscan.dirscan import DirscanObj, FileObj, NonExistingObj, TPath, create_from_fs
 from dirscan.log import debug
 from dirscan.progress import getprogress
@@ -19,7 +21,8 @@ from dirscan.progress import getprogress
 def walkdirs(
     dirs: Iterable[DirscanObj | TPath],
     *,
-    excludes: Iterable[TPath] | None = None,
+    excludes: Iterable[str] | None = None,
+    exclude_matcher: glob.WcMatcher[str] | None = None,
     exception_fn: Callable[[Exception, DirscanObj | TPath], bool] | None = None,
     reverse: bool = False,
     onefs: bool = False,
@@ -44,6 +47,12 @@ def walkdirs(
         tree. ``'.'`` indicates top-level root of the tree, while e.g. ``'b'``
         refers to the named object immediately below the root. Globbing is
         supported, see :py:meth:`DirscanObj.exclude_files()` for more details.
+
+     ``exclude_matcher``
+        Optional pre-compiled matcher for excluded paths. If provided, it will
+        be used instead of compiling the ``excludes`` patterns internally. This
+        allows for more efficient matching when the same exclude patterns are
+        used repeatedly.
 
      ``exception_fn``
         Exception handler callback. It will be called if any scanning exceptions
@@ -91,12 +100,18 @@ def walkdirs(
     dirs = tuple(dirs)
     excludes = tuple(excludes) if excludes else ()
 
+    if exclude_matcher is None:
+        if excludes:
+            exclude_matcher = glob.compile(excludes, flags=glob.MATCHBASE)
+        excludes = None
+
     if sequential:
         for obj in dirs:
             yield from walkdirs(
                 (obj,),
                 reverse=reverse,
                 excludes=excludes,
+                exclude_matcher=exclude_matcher,
                 onefs=onefs,
                 traverse_into_oneside=traverse_into_oneside,
                 exception_fn=exception_fn,
@@ -138,15 +153,12 @@ def walkdirs(
 
         # Parse the objects, getting object metadata
         for obj, baseobj in zip(objs, base):
-            try:
-                # Test for exclusions
-                obj.set_exclude(excludes, base=baseobj, onefs=onefs)
-
-            # Parsing the object failed
-            except OSError as err:
-                # Call the user exception callback, raise if not
-                if not exception_fn or not exception_fn(err, obj):
-                    raise
+            # Test for exclusions - first test if file should be on the same fs and
+            # then match against the exclude patterns
+            if (onefs and obj.dev != baseobj.dev) or (
+                exclude_matcher and exclude_matcher.match(obj.fullpath)
+            ):
+                obj.excluded = True
 
         # How many objects are present?
         present = sum(not isinstance(obj, NonExistingObj) and not obj.excluded for obj in objs)

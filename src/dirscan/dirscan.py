@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import binascii
 import datetime
-import fnmatch
 import os
 import stat as osstat
 from collections.abc import Iterable, Iterator
@@ -191,36 +190,6 @@ class DirscanObj:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.fullpath.as_posix()})"
-
-    def set_exclude(
-        self,
-        excludes: Iterable[TPath],
-        base: DirscanObj,
-        onefs: bool = False,
-    ) -> None:
-        """
-        Set excluded flag if any of the entries in exludes matches
-        this object or if it resides on another file system when onefs is
-        True.
-
-        Args:
-            excludes: Collection of paths to exclude. If this object matches
-                any in the excludes list, the excluded flag will be set. Each
-                path can support wild-cards according to the
-                ``fnmatch.fnmatch()`` function.
-            base: Top-level base object for this tree. This is used to determine
-                the path to compare against
-            onefs: If set, the exclude flag will be set.
-        """
-        for ex in excludes:
-            ex = Path(base.fullpath, ex)
-            if fnmatch.fnmatch(self.fullpath, ex):
-                self.excluded = True
-                return
-
-        # If set, exclude if this object resides on another fs than the base
-        if onefs and self.dev != base.dev:
-            self.excluded = True
 
     def to_dict(self) -> DirscanDict:
         """

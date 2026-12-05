@@ -7,8 +7,20 @@
     * Autodetect what mode to run based on number of arguments or type
     * Added --scan and --compare commands to explicitly set the mode
 * Support scan files without a common base directory
+* Swap -x and -X between --exclude and --one-file-system
+* Improve the exclusion logic. Fix bug where some files didn't get excluded.
 
-## v0.11
+Internal and API changes:
+
+* Add `exclude_matcher` as argument to `walkdirs()` to provide a pre-compiled
+  matcher (`wcmatch.WcMatcher`)
+* Remove `DirscanObj.set_exclude()`, the logic is handled directly in
+  `walkdirs()`
+* `DirscanObj.path` is now a `Path` object
+* Fixed how reading of dirscan is done to make, e.g. by using the filename
+  as the top-level name. Makes it more consistent.
+
+## v1,0
 
 * Added new features:
    * Finding duplicate files (--duplicates)

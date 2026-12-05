@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Self
 
+from wcmatch import glob
+
 import dirscan.formatfields as fmtfields
 from dirscan.digest import TPath
 from dirscan.dirscan import OBJTYPES, DirscanException, DirscanObj, FileObj, VirtualDirObj
@@ -301,22 +303,29 @@ def main(argv: Iterable[str] | None = None) -> int:
     # -- Debug info --
     debug(1, "Command options:")
     for scan in opts.dir_or_scanfiles:
-        debug(1, "  Scan          : '{}'", scan)
-    debug(1, "  Print format  : '{}'", ctx.printfmt)
-    debug(1, "  Write format  : '{}'", ctx.writefmt)
-    debug(1, "  Fields in use : {}", ctx.fieldnames)
-    debug(1, "  Compare types : '{}'", ctx.compare_types)
+        debug(1, "  Input            : '{}'", scan)
+    debug(1, "  Mode             : {}", "Scan" if scan_mode else "Compare")
+    debug(1, "  Print format     : '{}'", ctx.printfmt)
+    debug(1, "  Write format     : '{}'", ctx.writefmt)
+    debug(1, "  Fields in use    : {}", ctx.fieldnames)
+    debug(1, "  Compare types    : '{}'", ctx.compare_types)
     debug(
         1,
-        "                : ({})",
+        "                   : ({})",
         ", ".join(fmtfields.COMPARE_TYPES[c] for c in ctx.compare_types),
     )
-    debug(1, "  File types    : '{}'", ctx.filetypes)
-    debug(1, "                : ({})", ", ".join(OBJTYPES[o].objname for o in ctx.filetypes))
+    debug(1, "  File types       : '{}'", ctx.filetypes)
+    debug(1, "                   : ({})", ", ".join(OBJTYPES[o].objname for o in ctx.filetypes))
+    debug(1, "  Exclude patterns : {}", opts.exclude)
     for i, s in enumerate(ctx.summary, start=1):
-        debug(1, "  Summary {:2d}    : '{}'", i, s)
-    debug(1, "  Opts          : {}", opts)
+        debug(1, "  Summary {:2d}       : '{}'", i, s)
+    debug(1, "  Opts             : {}", opts)
     debug(1, "")
+
+    # -- Compile the list of exclude patterns into a matcher
+    exclude_matcher = None
+    if opts.exclude:
+        exclude_matcher = glob.compile(opts.exclude, flags=glob.MATCHBASE)
 
     # -- Main execution context with resource management --
     with ExitStack() as stack:
@@ -378,7 +387,7 @@ def main(argv: Iterable[str] | None = None) -> int:
                     dirs,
                     include_single_entries=not ctx.duplicates,
                     reverse=opts.reverse,
-                    excludes=opts.exclude,
+                    exclude_matcher=exclude_matcher,
                     onefs=opts.onefs,
                     exception_fn=error_handler,
                 )
@@ -396,7 +405,7 @@ def main(argv: Iterable[str] | None = None) -> int:
                     for path, objs in walkdirs(
                         dirs,
                         reverse=opts.reverse,
-                        excludes=opts.exclude,
+                        exclude_matcher=exclude_matcher,
                         onefs=opts.onefs,
                         traverse_into_oneside=ctx.recurse,
                         exception_fn=error_handler,
@@ -437,7 +446,7 @@ def main(argv: Iterable[str] | None = None) -> int:
                 for path, objs in walkdirs(
                     dirs,
                     reverse=opts.reverse,
-                    excludes=opts.exclude,
+                    exclude_matcher=exclude_matcher,
                     onefs=opts.onefs,
                     traverse_into_oneside=ctx.recurse,
                     exception_fn=error_handler,

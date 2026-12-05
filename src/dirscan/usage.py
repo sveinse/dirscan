@@ -320,12 +320,12 @@ def argument_parser() -> argparse.ArgumentParser:
         Verbose printing during writing to scan output file
         """,
     )
-    argp.add_argument("-x", "--one-file-system", action="store_true", dest="onefs", default=False,
+    argp.add_argument("-X", "--one-file-system", action="store_true", dest="onefs", default=False,
         help="""
         Don't cross filesystem boundaries
         """,
     )
-    argp.add_argument("-X", "--exclude", metavar="PATH", action="append", dest="exclude", default=[],
+    argp.add_argument("-x", "--exclude", metavar="PATH", action="append", dest="exclude", default=[],
         help="""
         Exclude PATH from scan. PATH is relative to DIR
         """,
