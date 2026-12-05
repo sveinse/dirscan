@@ -1,5 +1,6 @@
 import re
 import sys
+from pathlib import Path
 
 import pytest
 from pytest import raises
@@ -154,7 +155,7 @@ d,,,,,,,.
     )
     d = ds.read_scanfile("a")
     assert isinstance(d, ds.DirObj)
-    assert d.path == "a"
+    assert d.path == Path("a")
     assert d.name == "."
     assert d.size == 0
     assert d.mode == 0
@@ -346,10 +347,10 @@ d,,,,,,,b
     )
     a = ds.read_scanfile("a")
     b = a.children()
-    assert a.path == "a"
+    assert a.path == Path("a")
     assert a.name == "."
     assert len(b) == 1
-    assert b[0].path == "."
+    assert b[0].path == Path("a")
     assert b[0].name == "b"
 
 
@@ -367,13 +368,13 @@ d,,,,,,,b/c
     a = ds.read_scanfile("a")
     b = a.children()
     c = b[0].children()
-    assert a.path == "a"
+    assert a.path == Path("a")
     assert a.name == "."
     assert len(b) == 1
-    assert b[0].path == "."
+    assert b[0].path == Path("a")
     assert b[0].name == "b"
     assert len(c) == 1
-    assert c[0].path == "./b"
+    assert c[0].path == Path("a/b")
     assert c[0].name == "c"
 
 
@@ -389,10 +390,10 @@ d,,,,,,,./b
     )
     a = ds.read_scanfile("a")
     b = a.children()
-    assert a.path == "a"
+    assert a.path == Path("a")
     assert a.name == "."
     assert len(b) == 1
-    assert b[0].path == "."
+    assert b[0].path == Path("a")
     assert b[0].name == "b"
 
 
@@ -412,13 +413,13 @@ d,,,,,,,./b/c
     a = ds.read_scanfile("a")
     b = a.children()
     c = b[0].children()
-    assert a.path == "a"
+    assert a.path == Path("a")
     assert a.name == "."
     assert len(b) == 1
-    assert b[0].path == "."
+    assert b[0].path == Path("a")
     assert b[0].name == "b"
     assert len(c) == 1
-    assert c[0].path == "./b"
+    assert c[0].path == Path("a/b")
     assert c[0].name == "c"
 
 
@@ -433,19 +434,18 @@ d,,,,,,,b
 d,,,,,,,b/c
 """,
     )
-    b = ds.read_scanfile("a", "b")
+    b = ds.read_scanfile("a", subdir="b")
     c = b.children()
-    assert b.path == "."
+    assert b.path == Path("a")
     assert b.name == "b"
     assert len(c) == 1
-    assert c[0].path == "./b"
+    assert c[0].path == Path("a/b")
     assert c[0].name == "c"
 
 
 def test_scanfile_read_scanfile_data_structures_fails_repeated_top(wd: Tempdir) -> None:
     """Test that a repeated top-level directory is rejected"""
 
-    # Test repeated top
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -460,7 +460,6 @@ d,,,,,,,.
 def test_scanfile_read_scanfile_data_structures_fails_allowed_orphan(wd: Tempdir) -> None:
     """Test that an orphan at the top level is allowed"""
 
-    # Test allowed orphan (should not raise an exception)
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -473,7 +472,6 @@ d,,,,,,,foo
 def test_scanfile_read_scanfile_data_structures_fails_orphan(wd: Tempdir) -> None:
     """Test that an orphan is rejected"""
 
-    # Test orphan
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -488,7 +486,6 @@ d,,,,,,,foo/orphan
 def test_scanfile_read_scanfile_data_structures_fails_orphan_prefix(wd: Tempdir) -> None:
     """Test that an orphan with ./ prefix is rejected"""
 
-    # Test orphan with ./ prefix
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -503,7 +500,6 @@ d,,,,,,,./b/c
 def test_scanfile_read_scanfile_data_structures_fails_duplicate_dirs(wd: Tempdir) -> None:
     """Test that duplicate directories are rejected"""
 
-    # Test duplicate dirs
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -519,7 +515,6 @@ d,,,,,,,b
 def test_scanfile_read_scanfile_data_structures_fails_duplicate_dirs_prefix(wd: Tempdir) -> None:
     """Test that duplicate directories with ./ prefix are rejected"""
 
-    # Test duplicate dirs with ./ prefix
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -535,7 +530,6 @@ d,,,,,,,./b
 def test_scanfile_read_scanfile_data_structures_fails_duplicate_files(wd: Tempdir) -> None:
     """Test that duplicate files are rejected"""
 
-    # Test duplicate files
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -553,7 +547,6 @@ def test_scanfile_read_scanfile_data_structures_fails_duplicate_name_different_t
 ) -> None:
     """Test that a duplicate name with a different filetype is rejected"""
 
-    # Test duplicate name with different filetype
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -569,7 +562,6 @@ f,,,,,,,b
 def test_scanfile_read_scanfile_data_structures_fails_subroot_not_dir(wd: Tempdir) -> None:
     """Test that a subroot which is not a directory is rejected"""
 
-    # Test subroot which is not dir
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -578,13 +570,12 @@ f,,,,,,,b
 """,
     )
     with raises(ds.DirscanException, match="No such directory 'b' found in scanfile 'a'"):
-        ds.read_scanfile("a", "b")
+        ds.read_scanfile("a", subdir="b")
 
 
 def test_scanfile_read_scanfile_data_structures_fails_subroot_missing(wd: Tempdir) -> None:
     """Test that a subroot which does not exist is rejected"""
 
-    # Test subroot that does not exist
     wd.wrdata(
         "a",
         """#!ds:v1
@@ -592,7 +583,7 @@ d,,,,,,,.
 """,
     )
     with raises(ds.DirscanException, match="No such directory 'b' found in scanfile 'a'"):
-        ds.read_scanfile("a", "b")
+        ds.read_scanfile("a", subdir="b")
 
 
 def test_scanfile_read_scanfile_object_types(wd: Tempdir) -> None:
@@ -706,3 +697,6 @@ def test_scanfile_quote_invalid() -> None:
     a = "End\\"
     with raises(ds.DirscanException, match="Incomplete escape string"):
         scanfile.file_unquote(a)
+
+
+# FIXME: Add test for reading orphaned files

@@ -60,8 +60,8 @@ class Tempdir:
         walks = tuple(tree)
         base = [o.fullpath for o in walks[0][1]]
 
-        for (ap, aobjs), (bp, *bobjs) in zip(walks, expected, strict=True):
-            assert ap == Path(bp), f"Expected path {bp}, got {ap!r}"
+        for line, ((ap, aobjs), (bp, *bobjs)) in enumerate(zip(walks, expected, strict=True)):
+            assert ap == Path(bp), f"Line {line}: Expected path {bp}, got {ap!r}"
 
             # For each of the objects...
             for i, (ao, bo) in enumerate(zip(aobjs, bobjs, strict=True)):
@@ -73,7 +73,7 @@ class Tempdir:
                 #   DirObj(path="a/b", name="c")  # fullpath "a/b/c"
                 exp: dict[str, Any] = {
                     "path": base[i] if fp == base[i] else fp.parent,
-                    "name": "" if fp == base[i] else fp.name,
+                    "name": "." if fp == base[i] else fp.name,
                     "fullpath": fp,
                 }
 
@@ -82,11 +82,15 @@ class Tempdir:
                     exp.update(bo)
                 else:
                     exp["obj"] = bo
-                assert type(ao) is exp["obj"], f"Expected type {exp['obj']}, got {type(ao)}"
+                assert type(ao) is exp["obj"], (
+                    f"Line {line}, object {i}: Expected type {exp['obj']}, got {type(ao)}"
+                )
 
                 # Check the attributes
                 if isinstance(exp, dict):
                     for k, v in exp.items():
                         if k == "obj":
                             continue
-                        assert getattr(ao, k) == v, f"Expected {k}={v}, got {getattr(ao, k)}"
+                        assert getattr(ao, k) == v, (
+                            f"Line {line}, object {i}: Attribute {k!r} = {getattr(ao, k)!r}, expected {v!r}"
+                        )

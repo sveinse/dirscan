@@ -116,7 +116,7 @@ def walkdirs(
     for obj in dirs:
         # If we're not handed a FileObj-instance
         if not isinstance(obj, DirscanObj):
-            obj = create_from_fs("", obj)
+            obj = create_from_fs(".", obj)  # "." ensures the name of the top-level object
 
         # The object must be a object that supports children
         if not obj.support_children():
